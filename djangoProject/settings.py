@@ -24,37 +24,32 @@ TELEGRAM_BOT_TOKEN = os.getenv("BOT_TOKEN")
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-ztb!aybhg#_7gp0_pp(bb+%xcti(6clp_m_!w*su+y!0(=0+es'
+SECRET_KEY = os.getenv(
+    "SECRET_KEY",
+    "django-insecure-ztb!aybhg#_7gp0_pp(bb+%xcti(6clp_m_!w*su+y!0(=0+es",
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-
 BASE_BACKEND_URL = os.getenv("DJANGO_BASE_URL")
-DEBUG = True
+DEBUG = os.getenv("DEBUG", "True").lower() in ("true", "1", "yes")
 
 CSRF_TRUSTED_ORIGINS = ['https://admin-event.prml.in.ua','http://195.54.178.243','http://127.0.0.1','https://event.prml.in.ua','http://91.239.206.123']
-ALLOWED_HOSTS = [".prml.in.ua",'127.0.0.1','195.54.178.243',"backend"]
+ALLOWED_HOSTS = [".prml.in.ua",'127.0.0.1','195.54.178.243',"backend",'localhost']
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+STATICFILES_DIRS = [BASE_DIR / 'static']
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 SWAGGER_YAML_FILE=''
 QR_BASE_URL=BASE_BACKEND_URL
 BOT_USERNAME = 'prml_event_bot'
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+USE_X_FORWARDED_HOST = True
 
 CELERY_BROKER_URL = os.getenv("REDIS_URL")
 CELERY_RESULT_BACKEND = os.getenv("REDIS_URL")
 CELERY_TIMEZONE = "Europe/Vienna"
 CELERY_TASK_ALWAYS_EAGER = False
-from celery.schedules import crontab
-
-CELERY_BEAT_SCHEDULE = {
-    "outbox-tick-15s": {
-        "task": "core.tasks.outbox_tick",
-        "schedule": 15.0,
-        "args": (200,),
-    }
-}
 
 
 REST_FRAMEWORK = {
@@ -97,7 +92,7 @@ ROOT_URLCONF = 'djangoProject.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [BASE_DIR / 'templates'],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -135,9 +130,29 @@ CELERY_BEAT_SCHEDULE = {
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'NAME': os.getenv("SQLITE_PATH", str(BASE_DIR / 'db.sqlite3')),
+        'OPTIONS': {
+            'timeout': 20,
+        },
     }
 }
+
+REDIS_URL = os.getenv("REDIS_URL", "")
+if REDIS_URL:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "LOCATION": REDIS_URL,
+            "TIMEOUT": 60,
+        }
+    }
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "TIMEOUT": 60,
+        }
+    }
 
 
 # Password validation
@@ -196,5 +211,125 @@ LOGGING = {
     "root": {
         "handlers": ["console"],
         "level": "INFO",
+    },
+}
+
+JAZZMIN_SETTINGS = {
+    "site_title": "PRML Event Control Center",
+    "site_header": "PRML Event Control Center",
+    "site_brand": "PRML Control Center",
+    "site_logo": "admin/img/prml-logo.svg",
+    "login_logo": "admin/img/prml-logo.svg",
+    "login_logo_dark": "admin/img/prml-logo.svg",
+    "site_logo_classes": "img-circle prml-brand-logo",
+    "site_icon": "admin/img/prml-logo.svg",
+    "welcome_sign": "PRML Event Control Center",
+    "copyright": "PRML Events",
+    "search_model": ["core.Ticket", "core.TgUser", "core.Payment"],
+    "user_avatar": None,
+
+    "topmenu_links": [
+        {"name": "Dashboard", "url": "admin:index", "permissions": ["core.view_event"]},
+        {"name": "Check-in", "url": "admin_checkin", "permissions": ["core.view_ticket"]},
+        {"name": "Broadcast Center", "url": "admin_broadcast_center", "permissions": ["core.view_tgbroadcast"]},
+    ],
+
+    "show_sidebar": True,
+    "navigation_expanded": True,
+    "hide_apps": [],
+    "hide_models": [],
+
+    "order_with_respect_to": [
+        "core",
+        "core.Event",
+        "core.Ticket",
+        "core.TgUser",
+        "core.Payment",
+        "core.PromoCode",
+        "core.TgBroadcast",
+        "core.EventMessageTemplate",
+        "core.TgOutboxMessage",
+        "core.AdminAuditLog",
+        "auth",
+        "auth.User",
+        "auth.Group",
+    ],
+
+    "custom_links": {
+        "core": [
+            {
+                "name": "Check-in",
+                "url": "admin_checkin",
+                "icon": "fas fa-qrcode",
+                "permissions": ["core.view_ticket"],
+            },
+            {
+                "name": "Broadcast Center",
+                "url": "admin_broadcast_center",
+                "icon": "fas fa-paper-plane",
+                "permissions": ["core.view_tgbroadcast"],
+            },
+        ]
+    },
+
+    "icons": {
+        "auth": "fas fa-shield-alt",
+        "auth.user": "fas fa-user-shield",
+        "auth.Group": "fas fa-users-cog",
+        "core": "fas fa-calendar-check",
+        "core.Event": "fas fa-calendar-alt",
+        "core.Ticket": "fas fa-ticket-alt",
+        "core.TgUser": "fas fa-user-friends",
+        "core.Payment": "fas fa-credit-card",
+        "core.PromoCode": "fas fa-tags",
+        "core.TgBroadcast": "fas fa-bullhorn",
+        "core.EventMessageTemplate": "fas fa-comment-dots",
+        "core.TgOutboxMessage": "fas fa-inbox",
+        "core.AdminAuditLog": "fas fa-history",
+    },
+    "default_icon_parents": "fas fa-folder",
+    "default_icon_children": "fas fa-circle",
+
+    "related_modal_active": False,
+    "custom_css": "admin/css/prml_admin.css",
+    "custom_js": "admin/js/prml_admin.js",
+    "use_google_fonts_cdn": True,
+    "show_ui_builder": False,
+    "changeform_format": "horizontal_tabs",
+    "changeform_format_overrides": {
+        "auth.user": "collapsible",
+        "auth.group": "vertical_tabs",
+    },
+}
+
+JAZZMIN_UI_TWEAKS = {
+    "navbar_small_text": False,
+    "footer_small_text": False,
+    "body_small_text": False,
+    "brand_small_text": False,
+    "brand_colour": "navbar-dark",
+    "accent": "accent-warning",
+    "navbar": "navbar-white navbar-light",
+    "no_navbar_border": False,
+    "navbar_fixed": True,
+    "layout_boxed": False,
+    "footer_fixed": False,
+    "sidebar_fixed": True,
+    "sidebar": "sidebar-dark-warning",
+    "sidebar_nav_small_text": False,
+    "sidebar_disable_expand": False,
+    "sidebar_nav_child_indent": True,
+    "sidebar_nav_compact_style": False,
+    "sidebar_nav_legacy_style": False,
+    "sidebar_nav_flat_style": True,
+    "theme": "default",
+    "dark_mode_theme": None,
+    "button_classes": {
+        "primary": "btn-primary",
+        "secondary": "btn-outline-secondary",
+        "info": "btn-info",
+        "warning": "btn-warning",
+        "danger": "btn-danger",
+        "success": "btn-success",
     },
 }

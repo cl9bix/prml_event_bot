@@ -12,8 +12,12 @@ def map_mono_to_local(status_mono: str) -> str:
     if st in {"success", "paid"}:
         return "success"
 
+    # refunded / reversed
+    if st == "reversed":
+        return "refunded"
+
     # definitely failed / terminal
-    if st in {"failure", "reversed", "expired"}:
+    if st in {"failure", "expired"}:
         return "failed"
 
     # everything else -> pending

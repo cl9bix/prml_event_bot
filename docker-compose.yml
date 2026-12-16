@@ -1,12 +1,12 @@
-version: "3.9"
-
 services:
   backend:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: prml_backend
-    command: python manage.py runserver 0.0.0.0:8200
+    # --noreload прибирає дублювання процесу в пам'яті (економія ~100-150 МБ)
+    # для продакшену краще замінити на: gunicorn djangoProject.wsgi:application --bind 0.0.0.0:8200 --workers 2 --threads 2 --max-requests 500
+    command: python manage.py runserver 0.0.0.0:8200 --noreload
     volumes:
       - .:/app
       - media_volume:/app/media
@@ -18,6 +18,10 @@ services:
     depends_on:
       - redis
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 400M
 
   bot:
     build:
@@ -34,20 +38,31 @@ services:
     volumes:
       - media_volume:/app/media
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 200M
 
   redis:
     image: redis:7-alpine
     container_name: prml_redis
-    ports:
-      - "6379:6379"
+    # Обмежуємо кеш Redis до 64 МБ, щоб не роздувався
+    command: redis-server --maxmemory 64mb --maxmemory-policy allkeys-lru
+    # Прибрано ports: 6379:6379 назовні для безпеки (всередині мережі Docker він і так доступний)
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 100M
 
   celery_worker:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: prml_celery_worker
-    command: celery -A djangoProject worker -l info
+    # --concurrency=1: замість спавну воркерів на кожне ядро запускаємо 1 (економія 200-400 МБ)
+    # --max-tasks-per-child=50: перезапускає воркер кожні 50 задач, щоб чистити витоки пам'яті Python
+    command: celery -A djangoProject worker -l warning --concurrency=1 --max-tasks-per-child=50
     volumes:
       - .:/app
       - media_volume:/app/media
@@ -56,16 +71,19 @@ services:
     env_file:
       - .env
     depends_on:
-      - backend
       - redis
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 350M
 
   celery_beat:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: prml_celery_beat
-    command: celery -A djangoProject beat -l info
+    command: celery -A djangoProject beat -l warning
     volumes:
       - .:/app
       - media_volume:/app/media
@@ -74,9 +92,12 @@ services:
     env_file:
       - .env
     depends_on:
-      - backend
       - redis
     restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 150M
 
 volumes:
   media_volume:
