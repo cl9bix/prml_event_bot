@@ -1,0 +1,28 @@
+{% extends "admin/change_list.html" %}
+{% block content_title %}
+  {{ block.super }}
+{% endblock %}
+
+{% block result_list %}
+  {% if payment_summary %}
+  <div class="prml-summary-strip">
+    <div class="prml-summary-item">
+      <span>Filtered Total</span>
+      <strong>{{ payment_summary.total_amount|floatformat:2 }} ₴ ({{ payment_summary.total_count }})</strong>
+    </div>
+    <div class="prml-summary-item">
+      <span>Paid (Success)</span>
+      <strong style="color:#166534;">{{ payment_summary.paid_amount|floatformat:2 }} ₴ ({{ payment_summary.paid_count }})</strong>
+    </div>
+    <div class="prml-summary-item">
+      <span>Pending</span>
+      <strong style="color:#92400e;">{{ payment_summary.pending_amount|floatformat:2 }} ₴ ({{ payment_summary.pending_count }})</strong>
+    </div>
+    <div class="prml-summary-item">
+      <span>Refunded</span>
+      <strong style="color:#1e40af;">{{ payment_summary.refunded_amount|floatformat:2 }} ₴ ({{ payment_summary.refunded_count }})</strong>
+    </div>
+  </div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

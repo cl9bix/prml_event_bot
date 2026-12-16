@@ -1,0 +1,346 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block content_title %}
+  <span>PRML Event Control Center</span>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <!-- Header & Period Selector -->
+  <div class="prml-dashboard-header">
+    <div>
+      <h2 class="mb-1" style="font-size:1.35rem;">Dashboard Overview</h2>
+      <div class="text-muted" style="font-size:0.85rem;">
+        Real-time metrics for events, ticket sales, payments, and promo codes
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <div class="prml-period-pills" role="group" aria-label="Period selector">
+        <a href="?period=today" class="{% if period == 'today' %}active{% endif %}">Today</a>
+        <a href="?period=7d" class="{% if period == '7d' %}active{% endif %}">7 Days</a>
+        <a href="?period=30d" class="{% if period == '30d' %}active{% endif %}">30 Days</a>
+        <a href="?period=all" class="{% if period == 'all' %}active{% endif %}">All Time</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick Actions -->
+  <div class="d-flex flex-wrap mb-3" style="gap:0.6rem;">
+    {% if perms.core.view_ticket %}
+      <a href="{% url 'admin_checkin' %}" class="btn btn-prml btn-sm">
+        <i class="fas fa-qrcode mr-1"></i> Check-in Scanner
+      </a>
+    {% endif %}
+    {% if perms.core.view_tgbroadcast %}
+      <a href="{% url 'admin_broadcast_center' %}" class="btn btn-primary btn-sm">
+        <i class="fas fa-paper-plane mr-1"></i> Broadcast Center
+      </a>
+    {% endif %}
+    {% if perms.core.add_event %}
+      <a href="{% url 'admin:core_event_add' %}" class="btn btn-outline-secondary btn-sm bg-white">
+        <i class="fas fa-plus mr-1"></i> New Event
+      </a>
+    {% endif %}
+    {% if perms.core.add_promocode %}
+      <a href="{% url 'admin:core_promocode_add' %}" class="btn btn-outline-secondary btn-sm bg-white">
+        <i class="fas fa-tag mr-1"></i> New Promo Code
+      </a>
+    {% endif %}
+  </div>
+
+  <!-- 8 KPI Cards -->
+  <div class="prml-kpi-grid">
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Total Revenue</span>
+        <span class="prml-kpi-icon accent"><i class="fas fa-wallet"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.total_revenue|floatformat:2 }} ₴</div>
+      <div class="prml-kpi-sub">Confirmed payments in period</div>
+    </div>
+
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Revenue Today</span>
+        <span class="prml-kpi-icon success"><i class="fas fa-coins"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.revenue_today|floatformat:2 }} ₴</div>
+      <div class="prml-kpi-sub">Since 00:00 today</div>
+    </div>
+
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Tickets Sold</span>
+        <span class="prml-kpi-icon"><i class="fas fa-ticket-alt"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.tickets_sold }}</div>
+      <div class="prml-kpi-sub">Issued tickets in period</div>
+    </div>
+
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Registered Users</span>
+        <span class="prml-kpi-icon"><i class="fas fa-users"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.registered_users }}</div>
+      <div class="prml-kpi-sub">New Telegram users in period</div>
+    </div>
+
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Active Events</span>
+        <span class="prml-kpi-icon success"><i class="fas fa-calendar-check"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.active_events }}</div>
+      <div class="prml-kpi-sub">Live &amp; upcoming active events</div>
+    </div>
+
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Pending Payments</span>
+        <span class="prml-kpi-icon warning"><i class="fas fa-clock"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.pending_payments_count }}</div>
+      <div class="prml-kpi-sub">{{ kpis.pending_payments_amount|floatformat:2 }} ₴ awaiting</div>
+    </div>
+
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Refunded Payments</span>
+        <span class="prml-kpi-icon danger"><i class="fas fa-undo"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.refunded_payments_count }}</div>
+      <div class="prml-kpi-sub">{{ kpis.refunded_payments_amount|floatformat:2 }} ₴ refunded</div>
+    </div>
+
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top">
+        <span class="prml-kpi-label">Promo Code Usage</span>
+        <span class="prml-kpi-icon accent"><i class="fas fa-percentage"></i></span>
+      </div>
+      <div class="prml-kpi-value">{{ kpis.promo_usage }}</div>
+      <div class="prml-kpi-sub">Successful orders with promo</div>
+    </div>
+  </div>
+
+  <!-- 4 Charts -->
+  <div class="prml-charts-grid">
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0" style="font-size:0.95rem;">Tickets Sold by Day</h3>
+      </div>
+      <div class="card-body">
+        <div class="prml-chart-wrap"><canvas id="chartTicketsDay"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0" style="font-size:0.95rem;">Revenue Dynamics (₴)</h3>
+      </div>
+      <div class="card-body">
+        <div class="prml-chart-wrap"><canvas id="chartRevenueDay"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0" style="font-size:0.95rem;">Payment Status Distribution</h3>
+      </div>
+      <div class="card-body">
+        <div class="prml-chart-wrap"><canvas id="chartPaymentStatus"></canvas></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title mb-0" style="font-size:0.95rem;">Sales by Event (₴)</h3>
+      </div>
+      <div class="card-body">
+        <div class="prml-chart-wrap"><canvas id="chartSalesEvent"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upcoming Events & Recent Payments -->
+  <div class="row">
+    <div class="col-lg-5 mb-3">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="card-title mb-0" style="font-size:0.95rem;">Upcoming &amp; Active Events</h3>
+          <a href="{% url 'admin:core_event_changelist' %}" class="btn btn-xs btn-outline-secondary">All Events</a>
+        </div>
+        <div class="card-body p-0 table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Start</th>
+                <th>Tickets</th>
+                <th>Revenue</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for ev in upcoming_events %}
+              <tr>
+                <td>
+                  <a href="{% url 'admin:core_event_change' ev.id %}" class="font-weight-bold text-dark">
+                    {{ ev.title }}
+                  </a>
+                </td>
+                <td class="text-muted">{{ ev.start_at|date:"d.m.Y H:i" }}</td>
+                <td><span class="prml-badge prml-badge-info">{{ ev.tickets_sold_a }}</span></td>
+                <td class="font-weight-bold">{{ ev.revenue_a|floatformat:2 }} ₴</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="4" class="text-center text-muted py-4">No active or upcoming events</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-7 mb-3">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="card-title mb-0" style="font-size:0.95rem;">Recent Payments</h3>
+          {% if perms.core.view_payment %}
+            <a href="{% url 'admin:core_payment_changelist' %}" class="btn btn-xs btn-outline-secondary">All Payments</a>
+          {% endif %}
+        </div>
+        <div class="card-body p-0 table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Customer</th>
+                <th>Event</th>
+                <th>Amount</th>
+                <th>Status</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for p in recent_payments %}
+              <tr>
+                <td>#{{ p.id }}</td>
+                <td>{% if p.user %}{{ p.user.full_name }}{% else %}—{% endif %}</td>
+                <td>{{ p.event.title }}</td>
+                <td class="font-weight-bold">{{ p.amount|floatformat:2 }} ₴</td>
+                <td>
+                  {% if p.status == 'success' %}
+                    <span class="prml-badge prml-badge-success">Paid</span>
+                  {% elif p.status == 'pending' %}
+                    <span class="prml-badge prml-badge-warning">Pending</span>
+                  {% elif p.status == 'refunded' %}
+                    <span class="prml-badge prml-badge-info">Refunded</span>
+                  {% else %}
+                    <span class="prml-badge prml-badge-danger">Failed</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted">{{ p.created_at|date:"d.m H:i" }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="6" class="text-center text-muted py-4">No payments yet</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{{ charts|json_script:"prml-dashboard-charts" }}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  var el = document.getElementById("prml-dashboard-charts");
+  if (!el || typeof Chart === "undefined") return;
+  var charts = JSON.parse(el.textContent);
+
+  new Chart(document.getElementById("chartTicketsDay"), {
+    type: "bar",
+    data: {
+      labels: charts.tickets_by_day.labels,
+      datasets: [{
+        label: "Tickets",
+        data: charts.tickets_by_day.values,
+        backgroundColor: "#0f172a",
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+    }
+  });
+
+  new Chart(document.getElementById("chartRevenueDay"), {
+    type: "line",
+    data: {
+      labels: charts.revenue_by_day.labels,
+      datasets: [{
+        label: "Revenue (₴)",
+        data: charts.revenue_by_day.values,
+        borderColor: "#d9a400",
+        backgroundColor: "rgba(255, 196, 0, 0.18)",
+        fill: true,
+        tension: 0.3,
+        pointRadius: 3
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+
+  new Chart(document.getElementById("chartPaymentStatus"), {
+    type: "doughnut",
+    data: {
+      labels: charts.payment_statuses.labels,
+      datasets: [{
+        data: charts.payment_statuses.values,
+        backgroundColor: ["#16a34a", "#f59e0b", "#dc2626", "#2563eb"],
+        borderWidth: 0
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { position: "bottom" } }
+    }
+  });
+
+  new Chart(document.getElementById("chartSalesEvent"), {
+    type: "bar",
+    data: {
+      labels: charts.sales_by_event.labels,
+      datasets: [{
+        label: "Revenue (₴)",
+        data: charts.sales_by_event.revenue,
+        backgroundColor: "#ffc400",
+        borderRadius: 6
+      }]
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { x: { beginAtZero: true } }
+    }
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "registration/base.html" %}
+{% load i18n static jazzmin %}
+
+{% block content %}
+<div class="text-center mb-3">
+  <span class="prml-badge prml-badge-warning" style="letter-spacing:0.06em;text-transform:uppercase;">
+    PRML Event Control Center
+  </span>
+</div>
+<p class="login-box-msg" style="color:#94a3b8;">
+  {% trans "Sign in to manage events, tickets, payments & broadcasts" %}
+</p>
+
+{% if form.errors %}
+  <div class="alert alert-danger py-2 px-3" style="font-size:0.85rem;">
+    {% trans "Invalid username or password. Please try again." %}
+  </div>
+{% endif %}
+
+<form action="{{ app_path }}" method="post">
+  {% csrf_token %}
+  <div class="input-group mb-3">
+    <input type="text" name="username" class="form-control" placeholder="{% trans 'Username' %}" required autofocus
+           style="background:#0f1216;border-color:#242b36;color:#f8fafc;">
+    <div class="input-group-append">
+      <div class="input-group-text" style="background:#0f1216;border-color:#242b36;color:#ffc400;">
+        <span class="fas fa-user"></span>
+      </div>
+    </div>
+  </div>
+  <div class="input-group mb-3">
+    <input type="password" name="password" class="form-control" placeholder="{% trans 'Password' %}" required
+           style="background:#0f1216;border-color:#242b36;color:#f8fafc;">
+    <div class="input-group-append">
+      <div class="input-group-text" style="background:#0f1216;border-color:#242b36;color:#ffc400;">
+        <span class="fas fa-lock"></span>
+      </div>
+    </div>
+  </div>
+  <input type="hidden" name="next" value="{{ next }}">
+  <div class="row">
+    <div class="col-12">
+      <button type="submit" class="btn btn-prml btn-block">
+        {% trans "Sign In" %}
+      </button>
+    </div>
+  </div>
+</form>
+{% endblock %}

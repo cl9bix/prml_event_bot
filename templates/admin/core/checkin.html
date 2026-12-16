@@ -1,0 +1,215 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="prml-dashboard-header">
+    <div>
+      <h2 class="mb-1" style="font-size:1.3rem;">Check-in Scanner</h2>
+      <div class="text-muted" style="font-size:0.85rem;">
+        Scan QR ticket or search by ID, token, name, phone, or Telegram ID
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- QR Scanner & Quick Token Check-in -->
+    <div class="col-lg-5 mb-3">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h3 class="card-title mb-0" style="font-size:0.95rem;"><i class="fas fa-qrcode mr-2"></i>QR Camera &amp; Token</h3>
+          {% if can_checkin %}
+            <button type="button" id="btnToggleCamera" class="btn btn-prml btn-sm">
+              <i class="fas fa-camera mr-1"></i> Start Camera
+            </button>
+          {% endif %}
+        </div>
+        <div class="card-body">
+          <div id="qr-reader" style="width:100%;display:none;margin-bottom:1rem;border-radius:10px;overflow:hidden;"></div>
+          <div id="qr-result" class="alert d-none" role="alert"></div>
+
+          {% if can_checkin %}
+          <form method="post" id="manualTokenForm" class="mb-0">
+            {% csrf_token %}
+            <div class="input-group">
+              <input type="text" name="token" id="manualTokenInput" class="form-control"
+                     placeholder="Paste ticket token or ID..." autocomplete="off">
+              <div class="input-group-append">
+                <button type="submit" class="btn btn-primary">
+                  <i class="fas fa-check mr-1"></i> Check In
+                </button>
+              </div>
+            </div>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Search & Ticket List -->
+    <div class="col-lg-7 mb-3">
+      <div class="card">
+        <div class="card-header">
+          <form method="get" class="form-row align-items-center">
+            <div class="col-md-5 mb-2 mb-md-0">
+              <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm"
+                     placeholder="Search ID, token, name, phone, tg_id...">
+            </div>
+            <div class="col-md-4 mb-2 mb-md-0">
+              <select name="event_id" class="form-control form-control-sm">
+                <option value="">All Events</option>
+                {% for ev in events %}
+                  <option value="{{ ev.id }}" {% if event_id == ev.id|stringformat:"s" %}selected{% endif %}>{{ ev.title }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-3 d-flex" style="gap:0.4rem;">
+              <button type="submit" class="btn btn-primary btn-sm flex-grow-1">Filter</button>
+              <a href="{% url 'admin_checkin' %}" class="btn btn-outline-secondary btn-sm">Reset</a>
+            </div>
+          </form>
+        </div>
+
+        <div class="card-body p-0 table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Ticket</th>
+                <th>Attendee</th>
+                <th>Event</th>
+                <th>Status</th>
+                <th class="text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for t in page_obj %}
+              <tr>
+                <td>
+                  <strong>#{{ t.id }}</strong><br>
+                  <code style="font-size:0.74rem;">{{ t.token|truncatechars:14 }}</code>
+                </td>
+                <td>
+                  <a href="{% url 'admin_user_card' t.user_id %}" class="font-weight-bold text-dark">{{ t.user.full_name }}</a><br>
+                  <small class="text-muted">{{ t.user.phone }} · {{ t.user.tg_id }}</small>
+                </td>
+                <td>{{ t.event.title }}</td>
+                <td>
+                  {% if t.is_checked_in %}
+                    <span class="prml-badge prml-badge-success"><i class="fas fa-check-circle"></i> Checked In</span><br>
+                    <small class="text-muted">{{ t.checked_in_at|date:"d.m H:i" }}{% if t.checked_in_by %} · {{ t.checked_in_by.username }}{% endif %}</small>
+                  {% elif t.payment.status != 'success' %}
+                    <span class="prml-badge prml-badge-danger">Payment {{ t.payment.status }}</span>
+                  {% else %}
+                    <span class="prml-badge prml-badge-warning">Valid</span>
+                  {% endif %}
+                </td>
+                <td class="text-right">
+                  {% if can_checkin and not t.is_checked_in and t.payment.status == 'success' %}
+                    <form method="post" class="d-inline">
+                      {% csrf_token %}
+                      <input type="hidden" name="ticket_id" value="{{ t.id }}">
+                      <button type="submit" class="btn btn-prml btn-sm">
+                        <i class="fas fa-user-check mr-1"></i> Check In
+                      </button>
+                    </form>
+                  {% elif t.is_checked_in %}
+                    <span class="text-muted" style="font-size:0.8rem;">Used</span>
+                  {% else %}
+                    <span class="text-muted" style="font-size:0.8rem;">—</span>
+                  {% endif %}
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-4">No tickets found</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        {% if page_obj.has_other_pages %}
+        <div class="card-footer d-flex justify-content-between align-items-center">
+          <small class="text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</small>
+          <div>
+            {% if page_obj.has_previous %}
+              <a class="btn btn-xs btn-outline-secondary" href="?q={{ q }}&event_id={{ event_id }}&page={{ page_obj.previous_page_number }}">Previous</a>
+            {% endif %}
+            {% if page_obj.has_next %}
+              <a class="btn btn-xs btn-outline-secondary" href="?q={{ q }}&event_id={{ event_id }}&page={{ page_obj.next_page_number }}">Next</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>
+(function () {
+  var btn = document.getElementById("btnToggleCamera");
+  var readerEl = document.getElementById("qr-reader");
+  var resultEl = document.getElementById("qr-result");
+  var scanner = null;
+  var running = false;
+  var busy = false;
+
+  function showStatus(ok, text) {
+    resultEl.classList.remove("d-none", "alert-success", "alert-warning", "alert-danger");
+    resultEl.classList.add(ok ? "alert-success" : "alert-warning");
+    resultEl.textContent = text;
+  }
+
+  function submitToken(token) {
+    if (busy) return;
+    busy = true;
+    var csrf = document.querySelector("#manualTokenForm input[name=csrfmiddlewaretoken]").value;
+    var fd = new FormData();
+    fd.append("token", token);
+    fetch(window.location.pathname, {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf, "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" },
+      body: fd
+    })
+      .then(function (r) { return r.json().then(function (d) { return { status: r.status, data: d }; }); })
+      .then(function (res) {
+        showStatus(res.data.ok, res.data.message || "Processed");
+        if (res.data.ok) {
+          setTimeout(function () { window.location.reload(); }, 1100);
+        }
+      })
+      .catch(function () { showStatus(false, "Network error during check-in."); })
+      .finally(function () { setTimeout(function () { busy = false; }, 1200); });
+  }
+
+  if (!btn) return;
+  btn.addEventListener("click", function () {
+    if (typeof Html5Qrcode === "undefined") {
+      showStatus(false, "QR camera library unavailable. Use manual token input.");
+      return;
+    }
+    if (!running) {
+      readerEl.style.display = "block";
+      scanner = new Html5Qrcode("qr-reader");
+      scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 230, height: 230 } },
+        function (decodedText) { submitToken(decodedText); }
+      ).then(function () {
+        running = true;
+        btn.innerHTML = '<i class="fas fa-stop mr-1"></i> Stop Camera';
+      }).catch(function (err) {
+        readerEl.style.display = "none";
+        showStatus(false, "Camera access failed: " + err);
+      });
+    } else {
+      scanner.stop().then(function () {
+        running = false;
+        readerEl.style.display = "none";
+        btn.innerHTML = '<i class="fas fa-camera mr-1"></i> Start Camera';
+      });
+    }
+  });
+})();
+</script>
+{% endblock %}

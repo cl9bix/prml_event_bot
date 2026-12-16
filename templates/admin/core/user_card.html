@@ -1,0 +1,114 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="prml-dashboard-header">
+    <div>
+      <h2 class="mb-1" style="font-size:1.3rem;">{{ tg_user.full_name }}</h2>
+      <div class="text-muted" style="font-size:0.85rem;">
+        TG ID: <code>{{ tg_user.tg_id }}</code>
+        {% if tg_user.username %}· @{{ tg_user.username }}{% endif %}
+        · {{ tg_user.phone }} · {{ tg_user.email }}
+      </div>
+    </div>
+    <a href="{% url 'admin:core_tguser_change' tg_user.id %}" class="btn btn-outline-secondary btn-sm bg-white">
+      <i class="fas fa-edit mr-1"></i> Edit Customer
+    </a>
+  </div>
+
+  <div class="prml-kpi-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr));">
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top"><span class="prml-kpi-label">Total Spent</span><span class="prml-kpi-icon accent"><i class="fas fa-wallet"></i></span></div>
+      <div class="prml-kpi-value">{{ total_spent|floatformat:2 }} ₴</div>
+    </div>
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top"><span class="prml-kpi-label">Tickets</span><span class="prml-kpi-icon"><i class="fas fa-ticket-alt"></i></span></div>
+      <div class="prml-kpi-value">{{ tickets|length }}</div>
+    </div>
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top"><span class="prml-kpi-label">Attended Events</span><span class="prml-kpi-icon success"><i class="fas fa-user-check"></i></span></div>
+      <div class="prml-kpi-value">{{ attended_count }}</div>
+      <div class="prml-kpi-sub">Confirmed check-ins</div>
+    </div>
+    <div class="prml-kpi-card">
+      <div class="prml-kpi-top"><span class="prml-kpi-label">Payments</span><span class="prml-kpi-icon"><i class="fas fa-credit-card"></i></span></div>
+      <div class="prml-kpi-value">{{ payments|length }}</div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-lg-8 mb-3">
+      <div class="card mb-3">
+        <div class="card-header"><h3 class="card-title mb-0" style="font-size:0.95rem;">Tickets History</h3></div>
+        <div class="card-body p-0 table-responsive">
+          <table class="table table-hover mb-0">
+            <thead><tr><th>ID</th><th>Event</th><th>Token</th><th>Check-in</th><th>Issued</th></tr></thead>
+            <tbody>
+              {% for t in tickets %}
+              <tr>
+                <td><a href="{% url 'admin:core_ticket_change' t.id %}">#{{ t.id }}</a></td>
+                <td>{{ t.event.title }}</td>
+                <td><code>{{ t.token|truncatechars:16 }}</code></td>
+                <td>
+                  {% if t.is_checked_in %}
+                    <span class="prml-badge prml-badge-success">Checked In ({{ t.checked_in_at|date:"d.m H:i" }})</span>
+                  {% else %}
+                    <span class="prml-badge prml-badge-neutral">Not used</span>
+                  {% endif %}
+                </td>
+                <td class="text-muted">{{ t.created_at|date:"d.m.Y H:i" }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="5" class="text-center text-muted py-3">No tickets</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><h3 class="card-title mb-0" style="font-size:0.95rem;">Payments History</h3></div>
+        <div class="card-body p-0 table-responsive">
+          <table class="table table-hover mb-0">
+            <thead><tr><th>ID</th><th>Event</th><th>Amount</th><th>Provider</th><th>Status</th><th>Date</th></tr></thead>
+            <tbody>
+              {% for p in payments %}
+              <tr>
+                <td><a href="{% url 'admin:core_payment_change' p.id %}">#{{ p.id }}</a></td>
+                <td>{{ p.event.title }}</td>
+                <td class="font-weight-bold">{{ p.amount|floatformat:2 }} ₴</td>
+                <td>{{ p.provider }}</td>
+                <td>
+                  <span class="prml-badge {% if p.status == 'success' %}prml-badge-success{% elif p.status == 'pending' %}prml-badge-warning{% elif p.status == 'refunded' %}prml-badge-info{% else %}prml-badge-danger{% endif %}">
+                    {{ p.status }}
+                  </span>
+                </td>
+                <td class="text-muted">{{ p.created_at|date:"d.m.Y H:i" }}</td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="6" class="text-center text-muted py-3">No payments</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4 mb-3">
+      {% if can_message %}
+      <div class="card">
+        <div class="card-header"><h3 class="card-title mb-0" style="font-size:0.95rem;"><i class="fab fa-telegram-plane mr-2"></i>Send Telegram Message</h3></div>
+        <div class="card-body">
+          <form method="post">
+            {% csrf_token %}
+            <div class="form-group">
+              <textarea name="message_text" rows="5" class="form-control" required placeholder="Personal message via TgOutboxMessage..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-prml btn-block">Queue Message</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

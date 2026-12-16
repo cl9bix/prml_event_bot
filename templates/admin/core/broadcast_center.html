@@ -1,0 +1,253 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="container-fluid px-0">
+  <div class="prml-dashboard-header">
+    <div>
+      <h2 class="mb-1" style="font-size:1.3rem;">Telegram Broadcast Center</h2>
+      <div class="text-muted" style="font-size:0.85rem;">
+        Segment audience, preview message, test-send, schedule &amp; monitor Outbox delivery
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- Compose Broadcast -->
+    <div class="col-lg-6 mb-3">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title mb-0" style="font-size:0.95rem;"><i class="fas fa-paper-plane mr-2"></i>Compose Broadcast</h3>
+        </div>
+        <div class="card-body">
+          <form method="post" id="broadcastForm">
+            {% csrf_token %}
+            <input type="hidden" name="action" id="broadcastAction" value="create_and_enqueue">
+
+            <div class="form-group">
+              <label class="font-weight-bold">Campaign Title</label>
+              <input type="text" name="title" class="form-control" placeholder="e.g. Reminder 24h before event">
+            </div>
+
+            <div class="form-row">
+              <div class="form-group col-md-6">
+                <label class="font-weight-bold">Audience Segment</label>
+                <select name="segment" id="bcSegment" class="form-control">
+                  {% for val, label in segments %}
+                    <option value="{{ val }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="form-group col-md-6">
+                <label class="font-weight-bold">Event (optional / for event segments)</label>
+                <select name="event_id" id="bcEvent" class="form-control">
+                  <option value="">— Any / None —</option>
+                  {% for ev in events %}
+                    <option value="{{ ev.id }}">{{ ev.title }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+            </div>
+
+            <div class="alert alert-light border d-flex justify-content-between align-items-center py-2 px-3">
+              <span style="font-size:0.85rem;">Estimated recipients:</span>
+              <strong id="recipientCount" class="prml-badge prml-badge-info">—</strong>
+            </div>
+
+            <div class="form-group">
+              <label class="font-weight-bold">Message Text</label>
+              <textarea name="text" id="bcText" rows="5" class="form-control" required
+                        placeholder="Write your Telegram message here..."></textarea>
+            </div>
+
+            <div class="form-group">
+              <label class="font-weight-bold">Schedule (optional, leave empty to send immediately)</label>
+              <input type="datetime-local" name="scheduled_at" class="form-control">
+            </div>
+
+            <hr>
+            <div class="form-row align-items-end">
+              <div class="col-md-7 mb-2 mb-md-0">
+                <label class="font-weight-bold" style="font-size:0.82rem;">Test Telegram ID (Admin)</label>
+                <input type="text" name="test_tg_id" class="form-control form-control-sm" placeholder="e.g. 123456789">
+              </div>
+              <div class="col-md-5">
+                <button type="button" id="btnTestSend" class="btn btn-outline-secondary btn-sm btn-block">
+                  <i class="fas fa-vial mr-1"></i> Send Test
+                </button>
+              </div>
+            </div>
+
+            {% if can_send %}
+            <div class="mt-3">
+              <button type="button" id="btnOpenConfirm" class="btn btn-prml btn-block">
+                <i class="fas fa-bullhorn mr-1"></i> Review &amp; Enqueue Broadcast
+              </button>
+            </div>
+            {% endif %}
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Telegram Preview -->
+    <div class="col-lg-6 mb-3">
+      <div class="card h-100">
+        <div class="card-header">
+          <h3 class="card-title mb-0" style="font-size:0.95rem;"><i class="fab fa-telegram-plane mr-2"></i>Live Message Preview</h3>
+        </div>
+        <div class="card-body" style="background:#0f1216;border-radius:0 0 12px 12px;">
+          <div style="max-width:420px;background:#161b22;border:1px solid #242b36;border-radius:14px;padding:14px 16px;color:#e9eef5;">
+            <div style="font-size:0.75rem;color:#ffc400;font-weight:700;margin-bottom:6px;">PRML Event Bot</div>
+            <div id="bcPreview" style="white-space:pre-wrap;font-size:0.9rem;line-height:1.5;color:#e9eef5;">Your message preview will appear here...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Broadcast History & Delivery Stats -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title mb-0" style="font-size:0.95rem;">Broadcast Campaigns &amp; Outbox Stats</h3>
+    </div>
+    <div class="card-body p-0 table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Title</th>
+            <th>Segment</th>
+            <th>Event</th>
+            <th>Enqueued</th>
+            <th>Sent</th>
+            <th>Pending</th>
+            <th>Failed</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in broadcasts %}
+          <tr>
+            <td>#{{ b.id }}</td>
+            <td>
+              <strong>{{ b.title|default:"Broadcast" }}</strong><br>
+              <small class="text-muted">{{ b.created_at|date:"d.m.Y H:i" }}</small>
+            </td>
+            <td><span class="prml-badge prml-badge-neutral">{{ b.get_segment_display }}</span></td>
+            <td>{{ b.event.title|default:"—" }}</td>
+            <td>{{ b.enqueued_count }}</td>
+            <td><span class="prml-badge prml-badge-success">{{ b.sent_count_a }}</span></td>
+            <td><span class="prml-badge prml-badge-warning">{{ b.pending_count_a }}</span></td>
+            <td><span class="prml-badge prml-badge-danger">{{ b.failed_count_a }}</span></td>
+            <td>
+              {% if b.failed_count_a > 0 %}
+                <form method="post" class="d-inline">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="resend_failed">
+                  <input type="hidden" name="broadcast_id" value="{{ b.id }}">
+                  <button type="submit" class="btn btn-xs btn-warning">
+                    <i class="fas fa-redo mr-1"></i> Resend Failed
+                  </button>
+                </form>
+              {% else %}
+                <span class="text-muted" style="font-size:0.8rem;">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="9" class="text-center text-muted py-4">No broadcasts yet</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal fade" id="confirmBroadcastModal" tabindex="-1" role="dialog" aria-hidden="true">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Confirm Mass Broadcast</h5>
+        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span>&times;</span></button>
+      </div>
+      <div class="modal-body">
+        <p>You are about to enqueue this message to <strong id="modalRecipientCount">0</strong> recipients via <code>TgOutboxMessage</code>.</p>
+        <p class="text-muted mb-0" style="font-size:0.85rem;">Duplicate enqueueing is blocked automatically.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-dismiss="modal">Cancel</button>
+        <button type="button" id="btnConfirmSend" class="btn btn-prml">Confirm &amp; Enqueue</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var seg = document.getElementById("bcSegment");
+  var ev = document.getElementById("bcEvent");
+  var txt = document.getElementById("bcText");
+  var prev = document.getElementById("bcPreview");
+  var cntEl = document.getElementById("recipientCount");
+  var form = document.getElementById("broadcastForm");
+  var actionEl = document.getElementById("broadcastAction");
+
+  function refreshCount() {
+    var csrf = form.querySelector("input[name=csrfmiddlewaretoken]").value;
+    var fd = new FormData();
+    fd.append("action", "count");
+    fd.append("segment", seg.value);
+    fd.append("event_id", ev.value);
+    fetch(window.location.pathname, {
+      method: "POST",
+      headers: { "X-CSRFToken": csrf },
+      body: fd
+    }).then(function (r) { return r.json(); })
+      .then(function (d) { cntEl.textContent = d.count + " users"; })
+      .catch(function () { cntEl.textContent = "—"; });
+  }
+
+  seg.addEventListener("change", refreshCount);
+  ev.addEventListener("change", refreshCount);
+  txt.addEventListener("input", function () {
+    prev.textContent = txt.value || "Your message preview will appear here...";
+  });
+  refreshCount();
+
+  var btnTest = document.getElementById("btnTestSend");
+  if (btnTest) {
+    btnTest.addEventListener("click", function () {
+      actionEl.value = "test";
+      form.submit();
+    });
+  }
+
+  var btnOpen = document.getElementById("btnOpenConfirm");
+  if (btnOpen) {
+    btnOpen.addEventListener("click", function () {
+      if (!txt.value.trim()) {
+        txt.focus();
+        return;
+      }
+      document.getElementById("modalRecipientCount").textContent = cntEl.textContent;
+      if (window.jQuery) {
+        window.jQuery("#confirmBroadcastModal").modal("show");
+      } else if (confirm("Enqueue broadcast to " + cntEl.textContent + "?")) {
+        actionEl.value = "create_and_enqueue";
+        form.submit();
+      }
+    });
+  }
+
+  var btnConfirm = document.getElementById("btnConfirmSend");
+  if (btnConfirm) {
+    btnConfirm.addEventListener("click", function () {
+      actionEl.value = "create_and_enqueue";
+      form.submit();
+    });
+  }
+})();
+</script>
+{% endblock %}
